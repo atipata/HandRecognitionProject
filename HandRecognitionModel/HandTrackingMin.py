@@ -1,17 +1,155 @@
 import cv2
 import mediapipe as mp
+import numpy as np
 import time
+import cv2
+import math
+import math
+import cv2
 
-#camera 0
+def draw_tilted_circle(img, center, p1, p2, radius, color, thickness):
+    dx = p2[0] - p1[0]
+    dy = p2[1] - p1[1]
+    angle = math.degrees(math.atan2(dx, dy))
+
+    length = math.hypot(dy, dx)
+    flatten = max(0.4, min(1.0, 80 / length))
+
+    major = int(radius)
+    minor = int(radius * flatten)
+
+    cv2.ellipse(
+        img,
+        center,
+        (major, minor),
+        angle,
+        0,
+        360,
+        color,
+        thickness
+    )
+
+def draw_ellipse_cylinder(img,startl1,startl2, p1, p2, radius, color, thickness):
+    dx = p2[0] - p1[0]
+    dy = p2[1] - p1[1]
+    length = math.hypot(dx, dy)
+
+    if length == 0:
+        return startl1,startl2
+    # flatten factor
+    flatten = max(0.4, min(1.0, 80 / length))
+
+    minor = int(radius * flatten)
+
+    nx = -dy / length
+    ny = dx / length
+
+    offset_x = int(nx * minor)
+    offset_y = int(ny * minor)
+
+    # ===== draw edge lines =====
+    # p1a = (p1[0] + offset_x, p1[1] + offset_y)
+    p2a = (p2[0] + offset_x, p2[1] + offset_y)
+
+    # p1b = (p1[0] - offset_x, p1[1] - offset_y)
+    p2b = (p2[0] - offset_x, p2[1] - offset_y)
+
+    cv2.line(img, startl1, p2a, color, thickness)
+    cv2.line(img, startl2, p2b, color, thickness)
+
+    # draw_tilted_circle(img, p1, p1, p2, radius, color, thickness)
+    draw_tilted_circle(img, p2, p1, p2, radius, color, thickness)
+    return p2a,p2b
+    # ===== draw ellipse caps =====
+    # cv2.ellipse(img, p1, (major, minor), angle, 0, 360, color, thickness)
+    # cv2.ellipse(img, p2, (major, minor), angle, 0, 360, color, thickness)
+
+def DrawPolygonHand(img,h,w):
+    palm_ids = [0,1,2, 5, 9, 13, 17]
+    palm_points = []
+    thickness=2
+    
+    for pid in palm_ids:
+                lm = handLms.landmark[pid]
+                palm_points.append((int(lm.x * w), int(lm.y * h)))
+
+    palm_points = cv2.convexHull(
+                cv2.UMat(np.array(palm_points, dtype=np.int32))
+    )
+    cv2.polylines(
+        img,
+        [palm_points.get()],
+        isClosed=True,
+        color=(255, 200, 100),
+        thickness=thickness
+    )
+    
+    # fingers = [(1,4), (5,8), (9,12), (13,16), (17,20)]
+    fingers = [(2,3), (3,4), 
+               (5,6), (6,7), (7,8),
+               (9,10), (10,11), (11,12),
+               (13,14), (14,15), (15,16),
+               (17,18), (18,19), (19,20)]
+    startl1=(0,0)
+    startl2=(0,0)
+    for f in fingers:
+        start = handLms.landmark[f[0]]
+        end = handLms.landmark[f[1]]
+        p1 = (int(start.x * w), int(start.y * h))
+        p2 = (int(end.x * w), int(end.y * h))
+
+        length = int(math.hypot(p2[0]-p1[0], p2[1]-p1[1]) / 6)
+        radius = int(max(5, length)*2)
+        if f==(2,3) or f==(5,6) or f==(9,10)or f==(13,14) or f==(17,18):
+            startl1=p1
+            startl2=p1
+        try:
+            startl1,startl2=draw_ellipse_cylinder(
+            img,
+            startl1,
+            startl2,
+            p1,
+            p2,
+            radius,
+            (255, 200, 100),  # Sky Blue,
+            thickness
+                    
+        )
+        except Exception as e:
+            print("ERROR:", e)
+
+                
 cap=cv2.VideoCapture(0)
 
-# mpHands=mp.solutions.hands
-# hands=mpHands.Hands()
+mpHands=mp.solutions.hands
+hands=mpHands.Hands()
+mpDraw = mp.solutions.drawing_utils
+
 
 while True:
     success,img=cap.read()
-    # imgRGB=cv2.cvtColor(img,cv2.COLOR_BGR2RGB)
-    # results=hands.process(imgRGB)
+    imgRGB=cv2.cvtColor(img,cv2.COLOR_BGR2RGB)
+    results=hands.process(imgRGB)
+    if not success:
+        break
+    h, w, _ = img.shape
+    #print(results.multi_hand_landmarks)
+    if results.multi_hand_landmarks:
+        for handLms in results.multi_hand_landmarks:
+            # mpDraw.draw_landmarks(img,handLms,mpHands.HAND_CONNECTIONS)
+            mpDraw.draw_landmarks(img,handLms)
+            DrawPolygonHand(img,h,w)
+
+    canvas = np.zeros_like(img)
+    if results.multi_hand_landmarks:
+        for handLms in results.multi_hand_landmarks:
+            try:
+                DrawPolygonHand(canvas, h, w)
+            except Exception as e:
+                print("ERROR:", e)
+
+    cv2.imshow("Hand Only", canvas)
+
 
     cv2.imshow("Image",img)
     cv2.waitKey(1)
