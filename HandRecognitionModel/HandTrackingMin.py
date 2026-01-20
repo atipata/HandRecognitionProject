@@ -155,8 +155,8 @@ class handDetector():
                 self.mpDraw.draw_landmarks(img,handLms)
                 if draw:
                     self.DrawPolygonHand(handLms,img,h,w)
-                if emtpyWin:
-                    self.EmptylineWindow(handLms,img,results,h,w)
+        if emtpyWin:
+            self.EmptylineWindow(handLms,img,results,h,w)
 
         return img
     def draw_ellipse_cylinder(self,img,startl1,startl2, p1, p2, radius, color, thickness):
