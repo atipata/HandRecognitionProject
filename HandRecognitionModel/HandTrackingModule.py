@@ -8,16 +8,16 @@ import math
 
 class handDetector():
     def __init__(self,mode=False,max_hands=2,complexity=1,
-                 min_detection=0.5,min_tracking=0.5):
+                 min_detectioncon=0.5,min_tracking=0.5):
         self.mode=mode
         self.max_hands=max_hands
         self.complexity=complexity
-        self.min_detection=min_detection
+        self.min_detectioncon=min_detectioncon
         self.min_tracking=min_tracking
         
         self.mpHands=mp.solutions.hands
         self.hands=self.mpHands.Hands(self.mode,self.max_hands,self.complexity,
-                                      self.min_detection,self.min_tracking)
+                                      self.min_detectioncon,self.min_tracking)
         self.mpDraw = mp.solutions.drawing_utils
     def findHands(self,img,draw=True,emtpyWin=False):
         imgRGB=cv2.cvtColor(img,cv2.COLOR_BGR2RGB)
@@ -44,7 +44,7 @@ class handDetector():
             for id,lm in enumerate(myHand.landmark):
                 h,w,c=img.shape
                 cx,cy=int(lm.x*w),int(lm.y*h)
-                print(id,cx,cy)
+                # print(id,cx,cy)
                 lmList.append([id,cx,cy])
                 if draw:
                     cv2.circle(img,(cx,cy),15,(255,0,255),cv2.FILLED)
@@ -160,13 +160,18 @@ class handDetector():
         
 
 
-mpHands=mp.solutions.hands
-hands=mpHands.Hands()
-mpDraw = mp.solutions.drawing_utils
 
 def main():
+    wCam,hCam=640,480
     cap=cv2.VideoCapture(0)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+
+
+
     detector= handDetector()
+    pTime =0
+    cTime =0
     while True:
         success,img=cap.read()
         # imgRGB=cv2.cvtColor(img,cv2.COLOR_BGR2RGB)
@@ -175,19 +180,14 @@ def main():
             break
         detector.findHands(img)
         
-        lmList=detector.findPositon(img)
-        if len(lmList) != 0:
-            print(lmList[4])
-        # h, w, _ = img.shape
-        #print(results.multi_hand_landmarks)
-        # if results.multi_hand_landmarks:
-        #     for handLms in results.multi_hand_landmarks:
-        #         # mpDraw.draw_landmarks(img,handLms,mpHands.HAND_CONNECTIONS)
-        #         mpDraw.draw_landmarks(img,handLms)
-        #         DrawPolygonHand(img,h,w)
-        
-        # EmptylineWindow()
-        
+        # lmList=detector.findPositon(img)
+        # if len(lmList) != 0:
+        #     print(lmList[4])
+
+        cTime=time.time()
+        fps=1/(cTime-pTime)
+        pTime=cTime
+        cv2.putText(img,str(int(fps)),(20, 50),cv2.FONT_HERSHEY_COMPLEX_SMALL,1,(255,255,255),4)
         cv2.imshow("Image",img)
         cv2.waitKey(1)
 if __name__ == "__main__":
